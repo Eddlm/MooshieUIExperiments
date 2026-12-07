@@ -136,6 +136,15 @@ RUN COMFYUI_SOURCE="${COMFYUI_VERSION:-$(python3 /tmp/mooshie-source/scripts/com
     git -C "${COMFYUI_PATH}" fetch --depth=1 origin "$COMFYUI_SOURCE" && \
     git -C "${COMFYUI_PATH}" reset --hard FETCH_HEAD
 
+# Our sampler tweak: scale the injected re-noise of the stochastic (ancestral /
+# SDE) samplers by 0.3. MooshieUI never passes eta/s_noise, so k-diffusion's
+# defaults (eta=1., s_noise=1.) are exactly what runs, and the first-step
+# injection is the strongest part of it. s_noise is a pure multiplier on the
+# injected noise, so the sigma ladder is untouched; eta stays at 1.0. The script
+# fails the build loudly if a ComfyUI bump moves these defaults.
+COPY deploy/patch-comfyui-eta.py /tmp/patch-comfyui-eta.py
+RUN python3 /tmp/patch-comfyui-eta.py "${COMFYUI_PATH}/comfy/k_diffusion/sampling.py"
+
 # Create venv and install PyTorch + ComfyUI requirements
 RUN uv venv ${COMFYUI_PATH}/.venv --python python3.12 && \
     . ${COMFYUI_PATH}/.venv/bin/activate && \
