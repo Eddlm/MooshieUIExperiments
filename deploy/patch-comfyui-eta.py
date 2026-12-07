@@ -5,7 +5,8 @@ defaults (`eta=1.`, `s_noise=1.`) are exactly what runs — the maximum, where
 the first-step injection is strongest (5.75 sigma at 40 steps / karras, and
 39.4% of the local sigma at step 0). This patch scales only `s_noise`, the
 pure multiplier on the injected noise std, so the sigma ladder and the
-sampler's step bookkeeping are untouched; `eta` stays at 1.0.
+sampler's step bookkeeping are untouched; `eta` stays at 1.0. `lcm` is
+intentionally excluded: consistency models are trained with that noise.
 
 It fails the image build loudly when a ComfyUI bump moves one of these
 functions, instead of silently reverting to the old defaults.
@@ -40,6 +41,10 @@ STOCHASTIC_SAMPLERS = [
     "res_multistep_ancestral_cfg_pp",
     "er_sde",
     "exp_heun_2_x0_sde",
+    "seeds_2",
+    "seeds_3",
+    "sa_solver",
+    "sa_solver_pece",
 ]
 
 
