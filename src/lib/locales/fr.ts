@@ -1011,6 +1011,8 @@ const fr: Record<string, string> = {
   "generation.sampler.title": "Échantillonneur",
   "generation.sampler.label": "Échantillonneur",
   "generation.sampler.label_tip": "L'algorithme utilisé pour progressivement réduire le bruit de l'image. Différents échantillonneurs produisent différents résultats — 'euler' est rapide et fiable, les variantes 'dpmpp' offrent une meilleure qualité, les variantes 'ancestral' ajoutent du hasard pour la variété.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "Planificateur",
   "generation.sampler.scheduler_tip": "Contrôle comment le bruit est distribué entre les étapes. 'normal' est standard, 'karras' concentre le travail de détail en début pour des résultats plus nets, 'sgm_uniform' espace les étapes uniformément.",
   "generation.sampler.scheduler_flux2_note": "Flux2 utilise un scheduler interne fixe",

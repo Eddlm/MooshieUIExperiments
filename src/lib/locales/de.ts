@@ -1019,6 +1019,8 @@ const de: Record<string, string> = {
   "generation.sampler.title": "Sampler",
   "generation.sampler.label": "Sampler",
   "generation.sampler.label_tip": "Der Algorithmus, der schrittweise Rauschen aus dem Bild entfernt. Verschiedene Sampler erzeugen unterschiedliche Ergebnisse. 'euler' ist schnell und stabil, 'dpmpp'-Varianten bieten höhere Qualität, 'ancestral'-Varianten fügen Zufälligkeit für mehr Vielfalt hinzu.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "Scheduler",
   "generation.sampler.scheduler_tip": "Steuert, wie das Rauschen zwischen den Schritten verteilt wird. 'normal' ist Standard, 'karras' fokussiert Details früher für schärfere Ergebnisse, 'sgm_uniform' verteilt Schritte gleichmäßig.",
   "generation.sampler.scheduler_flux2_note": "Flux2 verwendet einen festen internen Scheduler",

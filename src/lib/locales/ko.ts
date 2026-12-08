@@ -998,6 +998,8 @@ const ko: Record<string, string> = {
   "generation.sampler.title": "샘플러",
   "generation.sampler.label": "샘플러",
   "generation.sampler.label_tip": "이미지에서 노이즈를 점진적으로 제거하는 알고리즘입니다. 샘플러마다 다른 결과를 생성합니다. 'euler'는 빠르고 안정적, 'dpmpp' 변형은 더 높은 품질, 'ancestral' 변형은 다양성을 위한 무작위성을 추가합니다.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "스케줄러",
   "generation.sampler.scheduler_tip": "단계 간 노이즈 분배를 제어합니다. 'normal'은 표준, 'karras'는 초반에 디테일 작업을 집중해 더 선명한 결과를, 'sgm_uniform'은 단계를 균등하게 배분합니다.",
   "generation.sampler.scheduler_flux2_note": "Flux2는 고정된 내부 스케줄러를 사용합니다",

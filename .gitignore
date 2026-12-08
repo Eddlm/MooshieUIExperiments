@@ -72,6 +72,7 @@ FINAL.md
 
 # Superpowers working docs (brainstorming specs + implementation plans)
 docs/superpowers/
+PLAN-*.md
 
 # Superpowers subagent-driven execution scratch (ledger, briefs, review packages)
 .superpowers/

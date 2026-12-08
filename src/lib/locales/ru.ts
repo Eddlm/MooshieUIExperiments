@@ -998,6 +998,8 @@ const ru: Record<string, string> = {
   "generation.sampler.title": "Сэмплер",
   "generation.sampler.label": "Сэмплер",
   "generation.sampler.label_tip": "Алгоритм, который постепенно удаляет шум из изображения. Разные сэмплеры дают разные результаты — 'euler' быстрый и надёжный, варианты 'dpmpp' дают более высокое качество, 'ancestral' добавляют случайность для разнообразия.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "Планировщик",
   "generation.sampler.scheduler_tip": "Управляет распределением шума между шагами. 'normal' — стандартный, 'karras' концентрирует работу с деталями в начале для более чётких результатов, 'sgm_uniform' равномерно распределяет шаги.",
   "generation.sampler.scheduler_flux2_note": "Flux2 использует фиксированный внутренний планировщик",

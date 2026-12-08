@@ -786,6 +786,7 @@ class GenerationStore {
   vae = $state("");
   loras = $state<LoraEntry[]>([]);
   samplerName = $state("euler_cfg_pp");
+  eta = $state(1.0);
   scheduler = $state("sgm_uniform");
   #steps = $state(20);
 
@@ -3458,6 +3459,7 @@ class GenerationStore {
     if (saved.scheduler) this.scheduler = saved.scheduler;
     if (saved.steps) this.steps = saved.steps;
     if (saved.cfg !== undefined) this.cfg = saved.cfg;
+    if (saved.eta !== undefined) this.eta = saved.eta;
     // String(...) coerces seeds persisted as numbers by older versions.
     if (saved.seed !== undefined) this.seed = String(saved.seed);
     if (saved.width) this.width = saved.width;
@@ -3874,6 +3876,7 @@ class GenerationStore {
         scheduler: this.scheduler,
         steps: this.steps,
         cfg: this.cfg,
+        eta: this.eta,
         seed: this.seed,
         width: this.width,
         height: this.height,
@@ -4093,6 +4096,7 @@ class GenerationStore {
       scheduler: this.scheduler,
       steps: this.steps,
       cfg: this.cfg,
+      eta: this.eta,
       seed: this.seed,
       width: this.width,
       height: this.height,
@@ -5197,6 +5201,7 @@ class GenerationStore {
       scheduler: this.scheduler,
       steps: this.steps,
       cfg: this.cfg,
+      eta: this.eta,
       seed: seedSource,
       width: this.width,
       height: this.height,

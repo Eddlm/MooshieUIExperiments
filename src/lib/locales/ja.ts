@@ -1011,6 +1011,8 @@ const ja: Record<string, string> = {
   "generation.sampler.title": "サンプラー",
   "generation.sampler.label": "サンプラー",
   "generation.sampler.label_tip": "画像からノイズを段階的に除去するアルゴリズムです。サンプラーによって結果が異なります。'euler'は高速で安定、'dpmpp'系は高品質、'ancestral'系はランダム性を追加。",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "スケジューラー",
   "generation.sampler.scheduler_tip": "ステップ間のノイズ配分を制御します。'normal'は標準、'karras'はディテール作業を前半に集中、'sgm_uniform'はステップを均等配分。",
   "generation.sampler.scheduler_flux2_note": "Flux2は固定の内部スケジューラを使用します",

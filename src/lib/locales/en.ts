@@ -1155,6 +1155,8 @@ const en: Record<string, string> = {
   "generation.sampler.title": "Sampler",
   "generation.sampler.label": "Sampler",
   "generation.sampler.label_tip": "The algorithm used to progressively remove noise from the image. Different samplers produce different results — 'euler' is fast and reliable, 'dpmpp' variants offer higher quality, 'ancestral' ones add randomness for variety.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "Scheduler",
   "generation.sampler.scheduler_tip": "Controls how noise is distributed across steps. 'normal' is standard, 'karras' front-loads detail work for sharper results, 'sgm_uniform' spaces steps evenly.",
   "generation.sampler.scheduler_flux2_note": "Flux2 uses a fixed internal scheduler",

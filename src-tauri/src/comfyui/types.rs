@@ -181,6 +181,8 @@ pub struct GenerationParams {
     pub scheduler: String,
     pub steps: u32,
     pub cfg: f64,
+    #[serde(default)]
+    pub eta: Option<f64>,
     #[serde(with = "seed_string")]
     pub seed: i64,
     pub width: u32,

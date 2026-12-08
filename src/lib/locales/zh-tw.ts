@@ -998,6 +998,8 @@ const zhTw: Record<string, string> = {
   "generation.sampler.title": "取樣器",
   "generation.sampler.label": "取樣器",
   "generation.sampler.label_tip": "逐步從影像中移除雜訊的演算法。不同取樣器產生不同結果。'euler' 快速穩定，'dpmpp' 變體品質更高，'ancestral' 變體增加隨機性以提高多樣性。",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "排程器",
   "generation.sampler.scheduler_tip": "控制步驟間雜訊的分配方式。'normal' 是標準的，'karras' 在早期集中細節工作以獲得更銳利的結果，'sgm_uniform' 平均分配步驟。",
   "generation.sampler.scheduler_flux2_note": "Flux2 使用固定的內部排程器",

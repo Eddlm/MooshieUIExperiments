@@ -463,6 +463,7 @@ export interface GenerationParams {
   scheduler: string;
   steps: number;
   cfg: number;
+  eta?: number | null;
   /** Decimal string ("-1" = random) — 63-bit seeds exceed JS's safe-integer range. */
   seed: string;
   width: number;

@@ -281,6 +281,26 @@
   }
 
   let randomSeed = $derived(generation.seed === "-1");
+
+  const ETA_SAMPLERS = [
+    "euler_ancestral",
+    "euler_ancestral_cfg_pp",
+    "dpmpp_2s_ancestral",
+    "dpmpp_sde",
+    "dpmpp_sde_gpu",
+    "dpmpp_2m_sde",
+    "dpmpp_2m_sde_gpu",
+    "dpmpp_3m_sde",
+    "dpmpp_3m_sde_gpu",
+    "seeds_2",
+  ];
+  const etaVisible = $derived(
+    ETA_SAMPLERS.includes(generation.samplerName) &&
+      !(generation.mode === "img2img" && generation.denoise < 0.999) &&
+      generation.pauseAtStep === 0 &&
+      !generation.pauseResumeActive,
+  );
+
   const activeModelName = $derived((generation.diffusionModel || generation.checkpoint || "").toLowerCase());
   const hasAnimaRecommendation = $derived(generation.isAnima || activeModelName.includes("anima"));
   const hasJuiceRecommendation = $derived(
@@ -751,6 +771,24 @@
       </div>
     {/if}
   </div>
+
+  {#if etaVisible}
+    <div use:scrollCapture>
+      <label class="flex items-center justify-between text-xs text-neutral-400 mb-1">
+        <span>{locale.t('generation.sampler.eta_label')}<InfoTip text={locale.t('generation.sampler.eta_tip')} /></span>
+        <EditableValue value={generation.eta} min={0} max={1} step={0.01} decimals={2} onchange={(v) => { generation.eta = v; generation.saveSettings(); }} />
+      </label>
+      <input
+        type="range"
+        bind:value={generation.eta}
+        onchange={() => generation.saveSettings()}
+        min="0"
+        max="1"
+        step="0.01"
+        class="w-full accent-indigo-500"
+      />
+    </div>
+  {/if}
 
   <!-- Steps + CFG side-by-side -->
   <div class="grid grid-cols-2 gap-2">

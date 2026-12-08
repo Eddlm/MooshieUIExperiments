@@ -1137,6 +1137,8 @@ const pl: Record<string, string> = {
   "generation.sampler.title": "Sampler",
   "generation.sampler.label": "Sampler",
   "generation.sampler.label_tip": "Algorytm używany do stopniowego usuwania szumu z obrazu. Różne samplery dają różne wyniki — 'euler' jest szybki i niezawodny, warianty 'dpmpp' oferują wyższą jakość, a 'ancestral' dodają losowość dla większej różnorodności.",
+  "generation.sampler.eta_label": "Ancestral noise (eta)",
+  "generation.sampler.eta_tip": "How strongly this sampler re-injects noise each step. 1.0 is stock; lower values add less stochastic noise while the noise schedule stays exact — cleaner images that keep their structure. Applies to the full-strength main pass only.",
   "generation.sampler.scheduler": "Scheduler",
   "generation.sampler.scheduler_tip": "Kontroluje rozkład szumu na przestrzeni kroków. 'normal' jest standardowy, 'karras' wczesnymi krokami skupia się na szczegółach dla ostrzejszych wyników, 'sgm_uniform' rozkłada kroki równomiernie.",
   "generation.sampler.scheduler_flux2_note": "Flux2 używa stałego wewnętrznego schedulera",

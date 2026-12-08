@@ -1054,6 +1054,8 @@ const es: Record<string, string> = {
   "generation.sampler.title": "Muestreador",
   "generation.sampler.label": "Muestreador",
   "generation.sampler.label_tip": "El algoritmo utilizado para eliminar progresivamente el ruido de la imagen. Diferentes muestreadores producen resultados distintos — 'euler' es rápido y fiable, las variantes 'dpmpp' ofrecen mayor calidad, los 'ancestrales' añaden aleatoridad para variedad.",
+  "generation.sampler.eta_label": "Ruido ancestral (eta)",
+  "generation.sampler.eta_tip": "Con qué fuerza este muestreador reinyecta ruido en cada paso. 1.0 es el valor original; valores menores añaden menos ruido estocástico manteniendo el calendario de ruido exacto — imágenes más limpias que conservan su estructura. Solo aplica a la pasada principal a plena fuerza.",
   "generation.sampler.scheduler": "Planificador",
   "generation.sampler.scheduler_tip": "Controla cómo se distribuye el ruido entre los pasos. 'normal' es estándar, 'karras' concentra el trabajo de detalle al inicio para resultados más nítidos, 'sgm_uniform' espacia los pasos uniformemente.",
   "generation.sampler.scheduler_flux2_note": "Flux2 utiliza un scheduler interno fijo",

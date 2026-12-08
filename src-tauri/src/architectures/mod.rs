@@ -731,6 +731,147 @@ fn convert_to_manual_sigmas(result: &mut WorkflowResult, sigmas: &str) {
     );
 }
 
+/// The stock SAMPLER node for a covered sampler name with `eta` applied; every
+/// other input stays at the sampler function's own default so only the noise
+/// strength moves.
+pub fn eta_sampler_node(sampler: &str, eta: f64) -> Option<(&'static str, Value)> {
+    let (class, mut inputs) = match sampler {
+        "euler_ancestral" => ("SamplerEulerAncestral", json!({})),
+        "euler_ancestral_cfg_pp" => ("SamplerEulerAncestralCFGPP", json!({})),
+        "dpmpp_2s_ancestral" => ("SamplerDPMPP_2S_Ancestral", json!({})),
+        "dpmpp_sde" => ("SamplerDPMPP_SDE", json!({"r": 0.5, "noise_device": "cpu"})),
+        "dpmpp_sde_gpu" => ("SamplerDPMPP_SDE", json!({"r": 0.5, "noise_device": "gpu"})),
+        "dpmpp_2m_sde" => (
+            "SamplerDPMPP_2M_SDE",
+            json!({"solver_type": "midpoint", "noise_device": "cpu"}),
+        ),
+        "dpmpp_2m_sde_gpu" => (
+            "SamplerDPMPP_2M_SDE",
+            json!({"solver_type": "midpoint", "noise_device": "gpu"}),
+        ),
+        "dpmpp_3m_sde" => ("SamplerDPMPP_3M_SDE", json!({"noise_device": "cpu"})),
+        "dpmpp_3m_sde_gpu" => ("SamplerDPMPP_3M_SDE", json!({"noise_device": "gpu"})),
+        "seeds_2" => ("SamplerSEEDS2", json!({"solver_type": "phi_1", "r": 0.5})),
+        _ => return None,
+    };
+    inputs["eta"] = json!(eta);
+    inputs["s_noise"] = json!(1.0);
+    Some((class, inputs))
+}
+
+/// Rewire the main full-denoise sampler to carry `eta` through a stock SAMPLER
+/// node. Untouched (byte-identical graph) whenever any guard fails.
+pub fn apply_eta_sampler(result: &mut WorkflowResult, params: &GenerationParams) {
+    let Some(raw) = params.eta else {
+        return;
+    };
+    let eta = raw.clamp(0.0, 1.0);
+    if (eta - 1.0).abs() < 1e-9 || params.stage.is_some() {
+        return;
+    }
+    if crate::templates::txt2img::moody_moss_hd_active(params)
+        || sensenova::self_correction_active(params)
+    {
+        return;
+    }
+    let Some((class, eta_inputs)) = eta_sampler_node(&params.sampler_name, eta) else {
+        return;
+    };
+    let Some(main) = result.workflow.get(&result.sampler_id) else {
+        return;
+    };
+    let class_type = main.get("class_type").and_then(Value::as_str).unwrap_or("");
+    let inputs = main.get("inputs").cloned().unwrap_or_else(|| json!({}));
+    let denoise = inputs.get("denoise").and_then(Value::as_f64).unwrap_or(1.0);
+    if denoise < 0.999 {
+        return;
+    }
+    match class_type {
+        "KSampler" => convert_classic_to_eta(result, &inputs, class, eta_inputs),
+        "SamplerCustomAdvanced" => replace_eta_sampler_select(result, &inputs, class, eta_inputs),
+        _ => {}
+    }
+}
+
+fn convert_classic_to_eta(
+    result: &mut WorkflowResult,
+    inputs: &Value,
+    class: &'static str,
+    eta_inputs: Value,
+) {
+    let add = |result: &mut WorkflowResult, node: Value| -> String {
+        let id = result.next_id.to_string();
+        result.next_id += 1;
+        result.workflow.insert(id.clone(), node);
+        id
+    };
+    let noise = add(
+        result,
+        json!({"class_type": "RandomNoise", "inputs": {"noise_seed": inputs["seed"]}}),
+    );
+    let guider = add(
+        result,
+        json!({"class_type": "CFGGuider", "inputs": {
+            "model": inputs["model"],
+            "positive": inputs["positive"],
+            "negative": inputs["negative"],
+            "cfg": inputs["cfg"]
+        }}),
+    );
+    let sampler = add(
+        result,
+        json!({"class_type": class, "inputs": eta_inputs}),
+    );
+    let schedule = add(
+        result,
+        json!({"class_type": "BasicScheduler", "inputs": {
+            "model": inputs["model"],
+            "scheduler": inputs["scheduler"],
+            "steps": inputs["steps"],
+            "denoise": 1.0
+        }}),
+    );
+    result.workflow.insert(
+        result.sampler_id.clone(),
+        json!({"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": [noise, 0],
+            "guider": [guider, 0],
+            "sampler": [sampler, 0],
+            "sigmas": [schedule, 0],
+            "latent_image": inputs["latent_image"]
+        }}),
+    );
+}
+
+fn replace_eta_sampler_select(
+    result: &mut WorkflowResult,
+    inputs: &Value,
+    class: &'static str,
+    eta_inputs: Value,
+) {
+    let Some(select_id) = inputs
+        .get("sampler")
+        .and_then(|value| value.get(0))
+        .and_then(Value::as_str)
+        .map(str::to_string)
+    else {
+        return;
+    };
+    let is_select = result
+        .workflow
+        .get(&select_id)
+        .and_then(|node| node.get("class_type"))
+        .and_then(Value::as_str)
+        == Some("KSamplerSelect");
+    if !is_select {
+        return;
+    }
+    result.workflow.insert(
+        select_id,
+        json!({"class_type": class, "inputs": eta_inputs}),
+    );
+}
+
 // ── Custom nodes ────────────────────────────────────────────────────────────
 
 /// Every node pack the registered architectures need, deduplicated by URL.
@@ -1109,6 +1250,229 @@ mod tests {
         result.workflow.insert("5".into(), partial);
         convert_to_manual_sigmas(&mut result, "1.0, 0.5, 0");
         assert_eq!(result.workflow["5"]["class_type"], "KSampler");
+    }
+
+    fn eta_result(sampler: &str) -> WorkflowResult {
+        let mut workflow = Map::new();
+        workflow.insert(
+            "5".into(),
+            json!({"class_type": "KSampler", "inputs": {
+                "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0],
+                "latent_image": ["4", 0], "seed": 7, "steps": 20, "cfg": 6.0,
+                "sampler_name": sampler, "scheduler": "karras", "denoise": 1.0
+            }}),
+        );
+        WorkflowResult {
+            workflow,
+            next_id: 6,
+            image_output: ("6".into(), 0),
+            model_source: ("1".into(), 0),
+            clip_source: ("1".into(), 1),
+            positive_source: ("2".into(), 0),
+            negative_source: ("3".into(), 0),
+            vae_source: ("1".into(), 2),
+            sampler_id: "5".into(),
+            refiner_model_source: None,
+            base_sources: None,
+        }
+    }
+
+    fn eta_params(sampler: &str, eta: Option<f64>) -> GenerationParams {
+        let mut p = GenerationParams::default();
+        p.sampler_name = sampler.into();
+        p.scheduler = "karras".into();
+        p.steps = 20;
+        p.cfg = 6.0;
+        p.denoise = 1.0;
+        p.eta = eta;
+        p
+    }
+
+    #[test]
+    fn eta_converts_covered_samplers_to_stock_nodes() {
+        let cases: &[(&str, &str, Option<&str>)] = &[
+            ("euler_ancestral", "SamplerEulerAncestral", None),
+            ("euler_ancestral_cfg_pp", "SamplerEulerAncestralCFGPP", None),
+            ("dpmpp_2s_ancestral", "SamplerDPMPP_2S_Ancestral", None),
+            ("dpmpp_sde", "SamplerDPMPP_SDE", Some("cpu")),
+            ("dpmpp_sde_gpu", "SamplerDPMPP_SDE", Some("gpu")),
+            ("dpmpp_2m_sde", "SamplerDPMPP_2M_SDE", Some("cpu")),
+            ("dpmpp_2m_sde_gpu", "SamplerDPMPP_2M_SDE", Some("gpu")),
+            ("dpmpp_3m_sde", "SamplerDPMPP_3M_SDE", Some("cpu")),
+            ("dpmpp_3m_sde_gpu", "SamplerDPMPP_3M_SDE", Some("gpu")),
+            ("seeds_2", "SamplerSEEDS2", None),
+        ];
+        for &(sampler, class, device) in cases {
+            let mut result = eta_result(sampler);
+            apply_eta_sampler(&mut result, &eta_params(sampler, Some(0.5)));
+            let wf = &result.workflow;
+            assert_eq!(wf["5"]["class_type"], "SamplerCustomAdvanced", "{sampler}");
+            let sampler_id = wf["5"]["inputs"]["sampler"][0].as_str().unwrap();
+            assert_eq!(wf[sampler_id]["class_type"], class, "{sampler}");
+            let inputs = &wf[sampler_id]["inputs"];
+            assert_eq!(inputs["eta"], json!(0.5), "{sampler}");
+            assert_eq!(inputs["s_noise"], json!(1.0), "{sampler}");
+            if let Some(device) = device {
+                assert_eq!(inputs["noise_device"], json!(device), "{sampler}");
+            }
+            let sigmas_id = wf["5"]["inputs"]["sigmas"][0].as_str().unwrap();
+            assert_eq!(wf[sigmas_id]["class_type"], "BasicScheduler", "{sampler}");
+            assert_eq!(wf[sigmas_id]["inputs"]["model"], json!(["1", 0]), "{sampler}");
+            assert_eq!(wf[sigmas_id]["inputs"]["scheduler"], json!("karras"), "{sampler}");
+            assert_eq!(wf[sigmas_id]["inputs"]["steps"], json!(20), "{sampler}");
+            assert_eq!(wf["5"]["inputs"]["latent_image"], json!(["4", 0]), "{sampler}");
+            let guider_id = wf["5"]["inputs"]["guider"][0].as_str().unwrap();
+            assert_eq!(wf[guider_id]["inputs"]["cfg"], json!(6.0), "{sampler}");
+            let noise_id = wf["5"]["inputs"]["noise"][0].as_str().unwrap();
+            assert_eq!(wf[noise_id]["inputs"]["noise_seed"], json!(7), "{sampler}");
+        }
+
+        let mut result = eta_result("dpmpp_2m_sde");
+        apply_eta_sampler(&mut result, &eta_params("dpmpp_2m_sde", Some(0.5)));
+        let sid = result.workflow["5"]["inputs"]["sampler"][0].as_str().unwrap();
+        assert_eq!(result.workflow[sid]["inputs"]["solver_type"], json!("midpoint"));
+
+        let mut result = eta_result("seeds_2");
+        apply_eta_sampler(&mut result, &eta_params("seeds_2", Some(0.5)));
+        let sid = result.workflow["5"]["inputs"]["sampler"][0].as_str().unwrap();
+        assert_eq!(result.workflow[sid]["inputs"]["solver_type"], json!("phi_1"));
+        assert_eq!(result.workflow[sid]["inputs"]["r"], json!(0.5));
+
+        let mut result = eta_result("dpmpp_sde");
+        apply_eta_sampler(&mut result, &eta_params("dpmpp_sde", Some(0.5)));
+        let sid = result.workflow["5"]["inputs"]["sampler"][0].as_str().unwrap();
+        assert_eq!(result.workflow[sid]["inputs"]["r"], json!(0.5));
+    }
+
+    #[test]
+    fn eta_leaves_the_ksampler_untouched_when_inactive_or_uncovered() {
+        for (sampler, eta, denoise) in [
+            ("euler_ancestral", None, 1.0),
+            ("euler_ancestral", Some(1.0), 1.0),
+            ("euler_ancestral", Some(1.5), 1.0),
+            ("dpmpp_2m", Some(0.5), 1.0),
+            ("euler_ancestral", Some(0.5), 0.6),
+        ] {
+            let mut result = eta_result(sampler);
+            result.workflow["5"]["inputs"]["denoise"] = json!(denoise);
+            apply_eta_sampler(&mut result, &eta_params(sampler, eta));
+            assert_eq!(result.workflow["5"]["class_type"], "KSampler", "{sampler} {eta:?}");
+            assert_eq!(result.next_id, 6, "{sampler} {eta:?}");
+        }
+
+        let mut result = eta_result("euler_ancestral");
+        apply_eta_sampler(&mut result, &eta_params("euler_ancestral", Some(-0.2)));
+        let sid = result.workflow["5"]["inputs"]["sampler"][0].as_str().unwrap();
+        assert_eq!(result.workflow[sid]["inputs"]["eta"], json!(0.0));
+    }
+
+    #[test]
+    fn eta_replaces_the_select_of_an_existing_custom_graph() {
+        let mut workflow = Map::new();
+        workflow.insert(
+            "5".into(),
+            json!({"class_type": "SamplerCustomAdvanced", "inputs": {
+                "noise": ["8", 0], "guider": ["9", 0], "sampler": ["6", 0],
+                "sigmas": ["7", 0], "latent_image": ["4", 0]
+            }}),
+        );
+        workflow.insert(
+            "6".into(),
+            json!({"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler_ancestral"}}),
+        );
+        workflow.insert(
+            "7".into(),
+            json!({"class_type": "ManualSigmas", "inputs": {"sigmas": "1.0, 0.5, 0"}}),
+        );
+        let mut result = WorkflowResult {
+            workflow,
+            next_id: 10,
+            image_output: ("8".into(), 0),
+            model_source: ("1".into(), 0),
+            clip_source: ("1".into(), 1),
+            positive_source: ("2".into(), 0),
+            negative_source: ("3".into(), 0),
+            vae_source: ("1".into(), 2),
+            sampler_id: "5".into(),
+            refiner_model_source: None,
+            base_sources: None,
+        };
+        apply_eta_sampler(&mut result, &eta_params("euler_ancestral", Some(0.4)));
+        assert_eq!(result.workflow["6"]["class_type"], "SamplerEulerAncestral");
+        assert_eq!(result.workflow["6"]["inputs"]["eta"], json!(0.4));
+        assert_eq!(result.workflow["6"]["inputs"]["s_noise"], json!(1.0));
+        assert_eq!(result.workflow["5"]["inputs"]["sampler"], json!(["6", 0]));
+        assert_eq!(result.workflow["7"]["class_type"], "ManualSigmas");
+        assert_eq!(result.next_id, 10);
+    }
+
+    #[test]
+    fn eta_guards_moody_4k_hd_and_sensenova_self_correction() {
+        let mut moss = eta_params("euler_ancestral", Some(0.5));
+        moss.model_architecture = "mossimage".into();
+        moss.mode = "txt2img".into();
+        moss.moody_moss_hd = true;
+        let mut result = eta_result("euler_ancestral");
+        apply_eta_sampler(&mut result, &moss);
+        assert_eq!(result.workflow["5"]["class_type"], "KSampler");
+
+        let mut sense = eta_params("euler_ancestral", Some(0.5));
+        sense.model_architecture = "sensenova_u16".into();
+        sense.self_correction = true;
+        let mut result = eta_result("euler_ancestral");
+        apply_eta_sampler(&mut result, &sense);
+        assert_eq!(result.workflow["5"]["class_type"], "KSampler");
+    }
+
+    #[test]
+    fn eta_leaves_guarded_and_foreign_sampler_links_untouched() {
+        let mut workflow = Map::new();
+        workflow.insert(
+            "5".into(),
+            json!({"class_type": "SamplerCustomAdvanced", "inputs": {
+                "noise": ["8", 0], "guider": ["9", 0], "sampler": ["6", 0],
+                "sigmas": ["7", 0], "latent_image": ["4", 0]
+            }}),
+        );
+        workflow.insert(
+            "6".into(),
+            json!({"class_type": "SomeOtherSampler", "inputs": {"sampler_name": "euler_ancestral"}}),
+        );
+        let mut result = WorkflowResult {
+            workflow,
+            next_id: 10,
+            image_output: ("8".into(), 0),
+            model_source: ("1".into(), 0),
+            clip_source: ("1".into(), 1),
+            positive_source: ("2".into(), 0),
+            negative_source: ("3".into(), 0),
+            vae_source: ("1".into(), 2),
+            sampler_id: "5".into(),
+            refiner_model_source: None,
+            base_sources: None,
+        };
+        apply_eta_sampler(&mut result, &eta_params("euler_ancestral", Some(0.5)));
+        assert_eq!(
+            result.workflow["6"]["class_type"],
+            "SomeOtherSampler",
+            "a sampler link that is not KSamplerSelect must not be replaced"
+        );
+
+        let mut staged = eta_params("euler_ancestral", Some(0.5));
+        staged.stage = Some(crate::comfyui::types::StageContext::default());
+        let mut result = eta_result("euler_ancestral");
+        apply_eta_sampler(&mut result, &staged);
+        assert_eq!(result.workflow["5"]["class_type"], "KSampler", "stage guard");
+        assert_eq!(result.next_id, 6, "stage guard");
+
+        let mut result = eta_result("euler_ancestral");
+        apply_eta_sampler(&mut result, &eta_params("euler_ancestral", Some(0.5)));
+        let sigmas_id = result.workflow["5"]["inputs"]["sigmas"][0].as_str().unwrap();
+        assert_eq!(
+            result.workflow[sigmas_id]["inputs"]["denoise"],
+            json!(1.0),
+            "the schedule must stay full-denoise"
+        );
     }
 
     #[test]
