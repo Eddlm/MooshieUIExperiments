@@ -786,7 +786,7 @@ class GenerationStore {
   vae = $state("");
   loras = $state<LoraEntry[]>([]);
   samplerName = $state("euler_cfg_pp");
-  eta = $state(1.0);
+  eta = $state(0.5);
   scheduler = $state("sgm_uniform");
   #steps = $state(20);
 
